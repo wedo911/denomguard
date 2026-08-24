@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import {mkdtemp,readFile,writeFile} from "node:fs/promises";import {tmpdir} from "node:os";import {join} from "node:path";import {parseArgs,run} from "../src/cli.js";
+const stream=()=>{const chunks=[];return {chunks,write:value=>chunks.push(value)};};
+test("CLI exposes help",()=>assert.deepEqual(parseArgs([]),{help:true}));
+test("CLI parses field and range options",()=>assert.deepEqual(parseArgs(["e.jsonl","r.jsonl","--id-field","case","--score-field","grade","--min","1","--max","5","--format","json","--no-fail"]),{expected:"e.jsonl",results:"r.jsonl",format:"json",noFail:true,idField:"case",scoreField:"grade",min:"1",max:"5"}));
+test("CLI requires two files",()=>assert.throws(()=>parseArgs(["e.jsonl"]),/required/u));
+test("CLI returns one for incomplete coverage",async()=>{const d=await mkdtemp(join(tmpdir(),"denomguard-")),e=join(d,"e.jsonl"),r=join(d,"r.jsonl"),o=join(d,"report.json");await writeFile(e,'{"id":1}\n{"id":2}',"utf8");await writeFile(r,'{"id":1,"score":1}',"utf8");assert.equal(await run([e,r,"--format","json","--output",o],{stdout:stream()}),1);assert.equal(JSON.parse(await readFile(o,"utf8")).summary.coveragePercent,50);});
+test("CLI returns zero for complete coverage",async()=>{const d=await mkdtemp(join(tmpdir(),"denomguard-")),e=join(d,"e.jsonl"),r=join(d,"r.jsonl"),o=join(d,"report.txt");await writeFile(e,'{"id":1}',"utf8");await writeFile(r,'{"id":1,"score":1}',"utf8");assert.equal(await run([e,r,"--output",o],{stdout:stream()}),0);});

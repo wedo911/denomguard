@@ -1,0 +1,30 @@
+name: DenomGuard
+description: Audit AI evaluation result coverage against the complete expected case set
+author: wedo911
+branding:
+  icon: divide-circle
+  color: orange
+inputs:
+  expected:
+    description: JSONL file containing every expected case ID
+    required: true
+  results:
+    description: JSONL evaluation results
+    required: true
+  fail-on-incomplete:
+    description: Fail when coverage is incomplete
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Audit evaluation denominator
+      shell: bash
+      env:
+        DENOM_EXPECTED: ${{ inputs.expected }}
+        DENOM_RESULTS: ${{ inputs.results }}
+        DENOM_FAIL: ${{ inputs['fail-on-incomplete'] }}
+      run: |
+        args=("$DENOM_EXPECTED" "$DENOM_RESULTS" --format github)
+        if [[ "$DENOM_FAIL" != "true" ]]; then args+=(--no-fail); fi
+        node "$GITHUB_ACTION_PATH/src/cli.js" "${args[@]}"

@@ -1,0 +1,18 @@
+import {auditCoverage} from "./src/audit.js";import {formatText} from "./src/format.js";
+const expected=`{"id":"case-001","category":"grounding"}
+{"id":"case-002","category":"grounding"}
+{"id":"case-003","category":"safety"}
+{"id":"case-004","category":"safety"}
+{"id":"case-005","category":"tool-use"}
+{"id":"case-006","category":"tool-use"}`;
+const results=`{"id":"case-001","score":1}
+{"id":"case-002","score":1}
+{"id":"case-003","score":0.5}
+{"id":"case-004","status":"error","error":"judge timeout"}
+{"id":"case-005","status":"excluded","reason":"fixture defect"}`;
+const byId=id=>document.getElementById(id);let current;
+function node(tag,text,className){const item=document.createElement(tag);item.textContent=text;if(className)item.className=className;return item;}
+function download(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();URL.revokeObjectURL(url);}
+function render(report){current=report;const s=report.summary,complete=report.status==="complete",status=byId("status");status.className=`status ${complete?"complete":"incomplete"}`;byId("status-kicker").textContent=complete?"All expected cases scored":"Denominator incomplete";byId("status-title").textContent=complete?"Coverage is complete":"Do not publish the mean alone";byId("status-copy").textContent=complete?"Every expected unique case has one valid in-range score.":"Missing or non-scored cases remain part of the planned evaluation population.";byId("mean").textContent=s.scoredMean??"n/a";byId("mean-denom").textContent=`n = ${s.scoredMeanDenominator} scored`;byId("coverage").textContent=`${s.scored} / ${s.expected}`;byId("coverage-percent").textContent=`${s.coveragePercent}% of planned cases`;byId("hero-mean").textContent=s.scoredMean??"n/a";byId("hero-coverage").textContent=`${s.scored} / ${s.expected} scored`;const metrics=byId("metrics");metrics.replaceChildren();[[s.missing,"Missing"],[s.errored,"Errors"],[s.excluded,"Excluded"],[s.unscored,"Unscored"],[s.extras,"Extras"]].forEach(([value,label])=>{const box=node("div","","metric");box.append(node("strong",value),node("span",label));metrics.append(box);});const issues=byId("issues");issues.replaceChildren();if(!report.issues.length)issues.append(node("p","No accounting issues found.","empty"));for(const item of report.issues){const article=node("article","","issue");article.append(node("span",`${item.severity} · ${item.code}`,`pill ${item.severity}`),node("h3",item.message),node("p",`${item.file}.jsonl · line ${item.line}`));issues.append(article);}byId("expected-hash").textContent=report.fingerprints.expectedSha256;byId("results-hash").textContent=report.fingerprints.resultsSha256;byId("report").hidden=false;status.focus();byId("live").textContent=`Audit complete. ${s.scored} of ${s.expected} cases scored.`;}
+async function audit(){try{await render(await auditCoverage(byId("expected").value,byId("results-input").value,{idField:byId("id-field").value.trim(),scoreField:byId("score-field").value.trim(),statusField:byId("status-field").value.trim(),min:byId("min").value,max:byId("max").value}));}catch(error){byId("live").textContent=`Audit failed: ${error.message}`;window.alert(error.message);}}
+byId("audit").addEventListener("click",audit);byId("json").addEventListener("click",()=>current&&download(`${JSON.stringify(current,null,2)}\n`,"application/json","denomguard-report.json"));byId("text").addEventListener("click",()=>current&&download(formatText(current),"text/plain","denomguard-report.txt"));byId("expected").value=expected;byId("results-input").value=results;audit();
